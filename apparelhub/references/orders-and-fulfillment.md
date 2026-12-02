@@ -428,6 +428,12 @@ curl -sS -X POST ".../agents/v1/orders/<uuid>/approve" -H "x-api-key: $APPARELHU
 #   "submit_error_kind": "address_pending" -> the channel has not released the
 #        shipping address yet; ApparelHub retries hourly and alerts the merchant.
 #        Tell the user, then re-check later (or submit-fulfillment, below).
+#   "submit_error_kind": "product_unavailable" -> the provider cannot make a
+#        product on this order (a discontinued garment, or a product set up for a
+#        different provider). Do NOT resubmit as-is: it fails the same way, and
+#        the hourly retry skips it until the product changes. Two real options:
+#        rebuild the design on a garment the provider still makes, or cancel and
+#        refund.
 #   "submit_error_kind": "other" -> needs a fix first. Tell the user the reason.
 # Never report "approved, it's on its way" without checking auto_submitted.
 

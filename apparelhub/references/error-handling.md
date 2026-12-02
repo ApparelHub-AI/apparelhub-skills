@@ -507,6 +507,13 @@ name is on the product, out of an argument they did not choose.
 
 ## 2e-bis. Creating a store: `store_name_required` (400), and when not to create one
 
+**Plan limit.** Connecting a fulfillment provider WITHOUT a `store_uuid` creates a
+store, so it counts against the plan's store limit and can return
+`403 {"error": "limit_exceeded", "limit_type": "store", "upgrade_url": "/pricing"}`.
+Connecting INTO an existing store (`{"store_uuid": "<uuid>"}`) is never limited, and
+reconnecting a store the account already has (by name) is not refused either. If the
+account is at its limit, use an existing store, or send the user the `upgrade_url`.
+
 Two calls can create a store:
 
 - `POST /agents/v1/store` with `{"name": "Acme Apparel"}`
@@ -833,3 +840,18 @@ and finishes the update automatically once the window clears. The store associat
 - **Do NOT retry the sync immediately.** That only hits the limit again.
 - **Pace bulk loops**: when you see a deferral, pause at least `retry_after` seconds before the next product's price change on the same provider account.
 - Check the product's sync status later rather than assuming it landed. The MCP `sync_to_fulfillment` tool reports this as `fulfillment_status: "pending"`.
+
+## Image export too large for inline delivery: `413 export_too_large`
+
+`GET /agents/v1/images/generated/{uuid}/export` without `delivery=url` returns the
+image base64-encoded, which only fits up to 4 MiB (`max_inline_bytes`). A bigger
+image answers:
+
+```json
+413 { "code": "export_too_large", "max_inline_bytes": 4194304,
+      "data": { "url": "https://cdn.apparelhub.ai/...", "size_bytes": 6120345 } }
+```
+
+Use `data.url` (it is the same file), and ask for `?delivery=url` from the start
+next time: it returns the URL at any size and fetches nothing.
+
