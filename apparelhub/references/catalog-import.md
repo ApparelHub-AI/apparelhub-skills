@@ -366,3 +366,62 @@ and `404 workspace_not_found` for an explicit `?workspace=` you cannot reach.
 MCP: `where_its_listed` (0.25.0+; `sort`, `dir`, `group` and the timestamps need 0.25.1; the date
 bounds, `fulfillment_provider`, `ordered` / `last_ordered_at` and `fulfillment_providers` need 0.25.2), same parameters.
 
+
+## 10. Products the merchant already has at Printful (read-only)
+
+An established seller often built their products at Printful before they met
+ApparelHub, sometimes pushed to their Shopify store by Printful's own app. Their
+catalog import (sections 3 to 5) then shows tracked listings that no ApparelHub
+product stands behind. This call shows what actually exists at the provider.
+
+```bash
+curl -sS "https://api.apparelhub.ai/agents/v1/store/<store_uuid>/merchandise_provider/<printful_provider_uuid>/products?limit=20&offset=0&workspace=<workspace_uuid>" \
+  -H "x-api-key: $APPARELHUB_API_KEY"
+```
+
+**Read-only.** Nothing is written to Printful, the sales channel or ApparelHub.
+Printful only for now (`422 provider_not_supported` otherwise). Each page costs
+the provider one call per product, so `limit` is 1 to 50 (default 20); page with
+`offset` until `has_more` is false.
+
+Each product carries everything needed to recreate it: `name`, `sync_product_id`,
+`catalog_product_id`, per variant `catalog_variant_id` / `retail_price` / `size` /
+`color` / `sku`, `print_files` per placement, and the channel `external_id` of
+the product and each variant.
+
+**Read `store_type` before doing anything with these products:**
+
+| `store_type` | Meaning | What it implies |
+|---|---|---|
+| `platform_integrated` | Printful's own channel app (e.g. its Shopify app) pushes these listings and receives their orders | **Printful already fulfils them.** Never submit their orders through ApparelHub, or every order is made and shipped twice |
+| `api_manual` | An API store, the kind ApparelHub's own connection uses | Safe to manage through ApparelHub |
+| `unknown` | The type could not be read | Treat it as `platform_integrated` |
+
+`listing_match` names the tracked listing a product is behind, matched **exactly**
+by `external_id` on a channel of the same platform (never by title), with
+`variants_matched` / `channel_variants`.
+
+`state` on the page:
+
+- `ok`;
+- `empty`: no products at Printful and no tracked listings;
+- `provider_store_not_visible`: the connected Printful store has no products, but
+  this store has tracked listings. Those listings come from a DIFFERENT Printful
+  store than the one connected. Tell the merchant to reconnect Printful with that
+  store; `message` says it in plain words.
+
+Errors are refusals, never an empty page:
+
+| Status | `error` | What to do |
+|---|---|---|
+| 409 | `reconnect_required` (`remedy: reauthorize`) | The merchant reconnects Printful for this store |
+| 409 | `provider_not_connected` (`remedy: connect`) | Connect Printful to this store first |
+| 429 | `provider_rate_limited` | Wait `retry_after` seconds (also the `Retry-After` header), then retry the same request |
+| 502 | `provider_error` | Printful did not answer; retry shortly |
+| 403 | `forbidden` with `capability: provider.products.read` | The caller's workspace role cannot read provider products (see below) |
+
+**Who can call it.** The store must be in the active workspace (`?workspace=`),
+and the role must hold `provider.products.read`: Director, Creator or
+Merchandiser. Operator and Viewer cannot (the response exposes the provider
+account's prices and print files, and each call spends the provider's rate
+budget). A key scoped to a workspace follows the same rule.

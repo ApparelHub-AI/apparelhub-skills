@@ -71,6 +71,7 @@ the prompt in context if the call is one you intended to make.
 | `GET` | `/agents/v1/images/generated` | List previously generated images. Active only unless `?archived=true`. Filters: `limit` (max 500), `sort` (`newest`/`oldest`/`most_used`), `search`, `edited`, `source` (AI source NAME, e.g. `Nano Banana`; comma-separated, case-insensitive; an unknown name is a 400 with the valid list), `source_uuid`, `size`, `offset`, and **`on_products=false` to find orphan designs nothing is using**. |
 | `POST` | `/agents/v1/images/generated/{uuid}/transform` | Upload a processed (e.g. transparency-keyed) version. Multipart `image=@...` or `image` data URL. Returns a NEW image UUID. |
 | `PATCH` | `/agents/v1/images/generated/{uuid}` | Update a design. Accepts **only** `title` and `archived`. Send `{"archived": true}` to archive (reversible, safe) and `false` to restore. Other fields are ignored and still return `200`. A non-JSON body is `400 invalid_request`; an image that is not yours or does not exist is `404`; a platform failure is `500 image_update_failed` with nothing changed (retry once). |
+| `GET` | `/agents/v1/images/generated/{uuid}/export` | Full-resolution file. **Use `?delivery=url`**: returns the download URL and works at any size. The default (`delivery=inline`, base64) only fits up to 4 MiB; larger images answer `413 export_too_large` with the same URL in `data` (see `error-handling.md`). |
 | `DELETE` | `/agents/v1/images/generated/{uuid}` | Permanently delete a design and its files. Irreversible. Returns `409 image_in_use` (with the blocking `products[]`) if a live product uses it; archive it instead. |
 
 **`POST /images/generate` request body**:
@@ -120,6 +121,8 @@ For HTTP-only agents that cannot do filesystem multipart: the endpoint also acce
 | `POST` | `/agents/v1/merchandise/product/preview` | Start a mockup job. Returns a `job_uuid`. |
 | `GET` | `/agents/v1/merchandise/product/preview/{provider_uuid}/job/{job_uuid}` | Poll job status + retrieve preview URLs. |
 | `PATCH` | `/agents/v1/merchandise/product/preview/job/{job_uuid}/archive` | Archive an orphaned job (cleanup). |
+| `GET` | `/agents/v1/merchandise/product/preview-jobs/{provider_uuid}` | Paged mockup jobs with their previews (`limit` max 50, `offset`, `previews_per_job` max 10). By default only jobs that already have a preview. **`include_without_previews=true`** also returns jobs with none yet (pending, failed, still rendering) with `total_preview_count: 0` and `previews: []`; same response shape. |
+| `GET` | `/agents/v1/merchandise/product/preview/{provider_uuid}/jobs` | Every mockup job for this provider in the workspace, as a plain list. **`200 []` when there are none** (not an error); `404 provider_not_found` only for an unknown provider. |
 
 **Preview request body — the field names matter**:
 
@@ -195,6 +198,7 @@ retrying (~5 consecutive) rather than treating as failure.
 | `PATCH` | `/agents/v1/product/{uuid}` | Update the product, including its listing imagery (`gallery_images`, `display_image`). Shape below. |
 | `DELETE` | `/agents/v1/product/{uuid}` | Hard delete (cascades to variants). |
 | `GET` | `/agents/v1/product/{uuid}` | Inspect. |
+| `GET` | `/agents/v1/product` | List products (active unless `archived=true`). **`search`** filters by a case-insensitive match on the product name or description (`q` and `name` are aliases; max 200 characters, else `400 invalid_search`). A search with no match is an empty list, never the whole catalog. Use it to confirm a create landed before retrying a create that timed out or was rate limited. |
 | `GET` | `/agents/v1/product/{uuid}/provider-options` | List the variant matrix the provider exposes. |
 
 **`POST /product/create` request body** — these field names silently
@@ -336,7 +340,8 @@ caps: `references/product-imagery.md`.
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/agents/v1/store` | List the user's stores. |
-| `GET` | `/agents/v1/store/{uuid}` | Inspect one store (integrations, settings). |
+| `GET` | `/agents/v1/store/{uuid}` | Inspect one store (integrations, settings). Each entry in `providers` carries `connection_state` and **`reconnect_required`**: when it is `true`, the provider refused the stored credential and the merchant must reconnect (start the connect flow again; retrying cannot fix it). |
+| `GET` | `/agents/v1/store/{store_uuid}/merchandise_provider/{provider_uuid}/products` | Read the products that ALREADY EXIST at the store's connected Printful account (read-only). See `references/catalog-import.md` section 10. |
 | `POST` | `/agents/v1/store` | Create a store: body `{"name": "Acme Apparel"}`. `name` is trimmed and must not be empty, or the call returns `400 store_name_required`. Only create one when the user asks for a new store. |
 | `POST` | `/agents/v1/store/create/merchandise_provider/{provider_uuid}` | Start connecting a fulfillment provider. Send `{"store_uuid": "<store_uuid>"}` to connect INTO an existing store (recommended whenever the account has one). Without `store_uuid` it creates a store first and then needs a non-empty `name` (the field is `name`, not `store_name`). See `references/error-handling.md` section 2e-bis. |
 | `GET` | `/agents/v1/store/{uuid}/products` | List products on a store. Supports `?fields=...` for sparse payloads. |
