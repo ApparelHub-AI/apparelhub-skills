@@ -87,6 +87,8 @@ Each order item also carries `package_id` and `delivered`, and the order carries
 
 ⚠️ `unknown` means the provider told us nothing. Never read it as delivered, and never as lost.
 
+With the merchant, use the words their order page shows for `state`: **Label created**, **In transit**, **Delivered**, **Delivery problem** (`exception`), **Not moving** (`not_moving` or `stuck`), **No delivery update yet** (`unknown`).
+
 ### Possibly lost packages (`stuck`)
 
 The platform flags a package when:
@@ -96,7 +98,7 @@ The platform flags a package when:
 
 Providers do not share carrier scan history, so these are the signals available.
 
-For each flagged package the platform opens a `lost_in_transit` fulfillment issue (`stuck.issue_uuid`) and sets `needs_attention.kind: stuck_in_transit`. It alerts the merchant only while the provider will still accept the claim; past the deadline the issue opens silently with `notified: false` and a `notify_skipped_reason`. Next step: open the issue and help the merchant file it (see `fulfillment-issues.md`).
+For each flagged package the platform opens a `lost_in_transit` fulfillment issue and sets `needs_attention.kind: stuck_in_transit`. The issue uuid is `needs_attention.issue_uuid`, and also `stuck.issue_uuid` on the package; use whichever is present. It alerts the merchant only while the provider will still accept the claim; past the deadline the issue opens silently with `notified: false` and a `notify_skipped_reason`. Next step: open the issue and help the merchant file it (see `fulfillment-issues.md`).
 
 ### Reprints
 
