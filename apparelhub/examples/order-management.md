@@ -55,9 +55,13 @@ threshold — that is why it was held. Apply your own business logic. For exampl
 - Margin too thin / negative → **keep on hold** (or cancel) and flag the merchant.
 
 ```bash
-# Approve → releases the hold and sends the order onward
+# Approve → releases the hold and sends the order to production in one call
 curl -sS -X POST "https://api.apparelhub.ai/agents/v1/orders/8f1c.../approve" \
   -H "x-api-key: $APPARELHUB_API_KEY"
+# Check the result before telling anyone it is on its way:
+#   {"auto_submitted": true, "in_production": true, "status": "submitted", ...}  -> done
+#   {"auto_submitted": false, "next_step": "confirm", "provider_status": "draft",
+#    "confirm_error": "..."}  -> a draft that is NOT printing; POST .../confirm
 
 # OR keep it held with a note for the merchant
 curl -sS -X POST "https://api.apparelhub.ai/agents/v1/orders/8f1c.../hold" \
