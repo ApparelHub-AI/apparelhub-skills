@@ -13,7 +13,7 @@ replacement order.
 There is no provider API to file a claim (verified against Printful v1 +
 v2-beta and Printify docs). Both providers:
 
-- accept reports for **30 days from delivery** (hard window),
+- accept reports for **30 days**: from **delivery** for damaged, wrong or misprinted items, and from the **estimated delivery date** for a package that never arrived (lost in transit). See "Claim deadlines" below,
 - require **photo evidence**,
 - resolve approved claims as a **free reprint** or a **wallet/balance refund**.
 
@@ -84,6 +84,17 @@ Caps (they mirror the providers' own limits): **5 files per issue**, images
 provider form, they must download the evidence from the issue (each attachment
 carries a short-lived `url`) and upload it to the provider form directly.
 
+## 3b. Claim deadlines (know them before you file)
+
+Every issue carries:
+- `claim_deadline`: the last day the provider accepts the report;
+- `claim_deadline_basis`: `estimated_delivery` for lost packages, `delivery` otherwise, or `not_delivered` / `no_estimate` when the window cannot be dated yet;
+- `reminder_at`: 7 days before the deadline, when the merchant is reminded.
+
+Before an issue exists, `GET /agents/v1/orders/{order_uuid}/issues?category=lost_in_transit` returns the same fields in `eligibility`, plus the lost-package window under `eligibility.lost_in_transit`. Use it to tell the merchant how long they have before they start a report.
+
+Lost packages are claimed **from the estimated delivery date**, not from delivery. A package that never arrived has no delivery date, so waiting for one runs the clock out. Printify's own pages disagree on the exact rule, so treat its deadline as the earliest possible one and file promptly.
+
 ## 4. The provider handoff (the important part)
 
 Preview the provider-ready report at any time:
@@ -96,7 +107,14 @@ Returns `{provider_report: {provider, provider_order_id, dashboard_url,
 summary_text, evidence_count, warnings}}`. `summary_text` is a copy-paste-ready
 problem report structured the way the provider's form wants it (items,
 quantities, reason, details, requested resolution). `dashboard_url` deep-links
-to the provider page where the report is filed.
+to the provider page where the report is filed. For Printify it opens the order's own page in the merchant's shop.
+
+The report also carries:
+- `provider_reason`: the reason to pick on the provider's form. Printify's form offers Image quality, Incorrect item, Shipping issues, Stained or damaged item, Wrong color or size, Wrong design; a lost package is "Shipping issues".
+- `form_details`: a text of at most 400 characters, ready to paste into the form's details box (Printify caps it at 400).
+- the claim deadline.
+
+On Printify the merchant files per line item: Submit issue, then Request reprint or Request refund, then the reason, the quantity, the details and any photos.
 
 When the merchant files it (or you walk them through it), mark the issue:
 
