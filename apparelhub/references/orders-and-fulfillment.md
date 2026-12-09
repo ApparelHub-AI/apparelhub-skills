@@ -71,6 +71,48 @@ A single order can split into multiple shipments — for example, a 5-item order
 
 Always iterate `shipments[]` to give the merchant the complete tracking picture, not just `response_data.tracking_number` (which is the FIRST shipment only).
 
+### Packages: what is in each box, and whether it arrived
+
+`shipments[]` lists one entry per **physical package** (deduplicated by tracking number), each with the items inside it:
+
+| Field | Meaning |
+|---|---|
+| `package_id` | The tracking number (else the provider's shipment id) |
+| `items[]` | `{order_item_id, name, quantity, delivered}` for what is in this box |
+| `state` | `label_created` (the carrier has never scanned it), `in_transit`, `delivered`, `exception` (returned to sender or a carrier failure), `not_moving` (flagged as possibly lost, see `stuck`), `unknown` (the provider gives no signal) |
+| `delivered_at`, `estimated_delivery` | From the provider |
+| `stuck` | `null`, or `{reason, since, signal, issue_uuid}` when the package looks lost |
+
+Each order item also carries `package_id` and `delivered`, and the order carries `delivery_summary` (`{packages, delivered, in_transit, unknown, delivered_at}`). **An order is `delivered` only when every package is.** One delivered package does not mean the order arrived.
+
+⚠️ `unknown` means the provider told us nothing. Never read it as delivered, and never as lost.
+
+With the merchant, use the words their order page shows for `state`: **Label created**, **In transit**, **Delivered**, **Delivery problem** (`exception`), **Not moving** (`not_moving` or `stuck`), **No delivery update yet** (`unknown`).
+
+### Possibly lost packages (`stuck`)
+
+The platform flags a package when:
+- the carrier never scanned its label 5 business days after it shipped (`signal: carrier_never_scanned`), or
+- it is still undelivered 3 business days past its estimated delivery, or
+- it is still undelivered 10 business days after it shipped when there is no other signal (`signal: provider_reports_not_delivered`).
+
+Providers do not share carrier scan history, so these are the signals available.
+
+For each flagged package the platform opens a `lost_in_transit` fulfillment issue and sets `needs_attention.kind: stuck_in_transit`. The issue uuid is `needs_attention.issue_uuid`, and also `stuck.issue_uuid` on the package; use whichever is present. It alerts the merchant only while the provider will still accept the claim; past the deadline the issue opens silently with `notified: false` and a `notify_skipped_reason`. Next step: open the issue and help the merchant file it (see `fulfillment-issues.md`).
+
+### Reprints
+
+`reprints[]` lists reprints the fulfillment provider created for this order (Printify reports them): `{provider_order_id, stage: created | shipped | delivered, order_item_ids, tracking}`. The platform follows each one and updates the matching open issue: created marks it filed upstream, delivered resolves it as reprinted. Don't ask the merchant to record a Printify reprint by hand.
+
+### The sales channel's order status (`channel_status`)
+
+`channel_status` is `{current, desired, reason, checked_at, mismatch}`:
+- `current` is what the sales channel shows (for example WooCommerce `processing` or `completed`).
+- `desired` is what it should show for the **whole checkout**: `completed` only when every item, across every order the checkout was split into, is delivered.
+- `mismatch: true` means the channel shows completed before delivery. That is never reverted automatically, because reopening an order is visible to the buyer, so tell the merchant.
+
+`GET /orders?channel_mismatch=true` lists the orders that are out of sync either way. `reconcile_order` reports the status as a `channel_status` change, and pushes Completed only when the platform's push is enabled.
+
 Example summary:
 > "Order #155733798 has 3 shipments: 2 already in transit (UPS tracking 1Z..., 1Z...), 1 still in production at the Printful Charlotte facility."
 
@@ -181,6 +223,8 @@ Every order returned by `GET /orders` and `GET /orders/<uuid>` carries `needs_at
 | `ship_by_at_risk` | The sales channel's ship-by deadline (`ship_by_at`) is within a day and the order hasn't shipped. | Check what's holding it (provider status, holds) and get it moving now. |
 | `ship_by_missed` | The ship-by deadline passed and the order hasn't shipped. Late shipping updates can count against the merchant's shop. | Get it shipped as soon as possible, and suggest messaging the buyer that it's on the way. |
 | `channel_tracking_failed` | The order shipped, but the sales channel refused the tracking update, so the buyer can't see tracking there. Retried automatically. | Quote the channel's reason. The merchant can add the tracking number on the channel directly. |
+| `stuck_in_transit` | A package looks lost (see "Possibly lost packages"). Carries `package_id`, `reason`, `signal`, `since`, `issue_uuid`. | Open the issue (`issue_uuid`), check the claim deadline, and help the merchant file it with the provider before the window closes. |
+| `channel_status_mismatch` | The sales channel shows the order completed, but not every item has been delivered. Not reverted automatically. | Tell the merchant. Check the open packages, and file a lost-package claim if one is stuck. |
 
 **`ship_by_at`** is the sales channel's ship-by deadline in UTC (set for TikTok Shop orders, `null` when the channel has none). When the merchant asks "is anything urgent?", sort open orders by it.
 
