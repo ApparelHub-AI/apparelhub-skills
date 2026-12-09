@@ -417,14 +417,23 @@ round-trip: `hold_reason`, `total_price`, `cost_total`, `profit_margin`,
 ### The actions
 
 ```bash
-# Release the hold and send the order onward (the ApparelHub-side approval)
+# Release the hold and send the order to PRODUCTION (the ApparelHub-side approval)
 curl -sS -X POST ".../agents/v1/orders/<uuid>/approve" -H "x-api-key: $APPARELHUB_API_KEY"
 
-# ⚠️ Approve can succeed while the submit fails. For a sales-channel order the
-# approve ALSO submits to the provider, and it returns 200 either way. Always
+# For a sales-channel order, approve submits to the provider AND confirms the
+# provider draft (Printful, Printify) in the same call. No separate confirm.
+#   "auto_submitted": true, "in_production": true -> the provider is making it.
+#
+# ⚠️ Approve returns 200 even when the order did not reach production. Always
 # read the result:
 #   "auto_submitted": false  -> approved, but NOT in production
-#   "submit_error": "..."     -> why
+#   "next_step": "confirm"   -> a provider DRAFT exists but sending it to
+#        production failed ("confirm_error" says why). The order is already
+#        recorded as a draft: call /confirm (below), it works right away.
+#   "next_step": "resolve_provider_hold" -> the provider needs the merchant
+#        first ("hold_details", e.g. a declined card). Fix it, then /confirm.
+#   "provider_status": "draft" -> nothing prints until it is confirmed.
+#   "submit_error": "..."     -> the submit itself failed; why
 #   "submit_error_kind": "address_pending" -> the channel has not released the
 #        shipping address yet; ApparelHub retries hourly and alerts the merchant.
 #        Tell the user, then re-check later (or submit-fulfillment, below).
@@ -445,7 +454,10 @@ curl -sS -X POST ".../agents/v1/orders/<uuid>/approve" -H "x-api-key: $APPARELHU
 curl -sS -X POST ".../agents/v1/orders/<uuid>/submit-fulfillment" -H "x-api-key: $APPARELHUB_API_KEY" \
   -H 'Content-Type: application/json' -d '{}'
 
-# Flip an existing draft to production (when the order is already a draft)
+# Flip an existing draft to production (status "draft": after submit-fulfillment,
+# on a "prepare, then I confirm" store, or after an approve that returned
+# next_step "confirm"). A submit-fulfillment result is a DRAFT: nothing prints
+# until this is called. Not needed after an approve with auto_submitted true.
 curl -sS -X POST ".../agents/v1/orders/<uuid>/confirm" -H "x-api-key: $APPARELHUB_API_KEY"
 
 # Keep it held with a reason / cancel it
