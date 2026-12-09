@@ -455,7 +455,15 @@ curl -sS -X POST "https://api.apparelhub.ai/agents/v1/images/prompt-improve" \
 | Option | When | Request |
 |---|---|---|
 | **One design** | The user wants a product now, or the brief has one obvious hero idea | Generate `improved_prompt` as an ordinary design. Drive the rest of the brief through the pipeline later as separate designs and products. |
-| **A collection** | The user wants to see the brand's range, or asked for several products at once | Keep the brief as the `prompt` and add **`"concepts": 4`** (4 is a good default; the platform UI asks for 4). |
+| **A collection** | The user wants to see the brand's range, or asked for several products at once | Keep the brief and add **`"concepts": 4`** (4 is a good default; the platform UI asks for 4). Send **`prompt_improvement.cleaned_brief`** as the `prompt` when it is present (see below). |
+
+### Keep the brief, but send it as artwork: `cleaned_brief`
+
+A brief that describes the garment ("a vintage oversized black hoodie for the Harbor Rowing Club, FRONT: ..., BACK: ...") comes back as **pictures of hoodies** when it is sent as written: naming the product makes the image model draw the product, and no "artwork only" sentence reliably beats the brief's own words. So for a `brand_brief` the suggestion also carries **`cleaned_brief`**: the WHOLE brief kept, every motif and line of text, rewritten as a description of artwork with the garment and product words removed and each front, back or item described as its own piece.
+
+- Use `cleaned_brief` as the `prompt` when you keep the brief, together with `"concepts"` and the suggestion's `prompt_improvement_id`.
+- It is `null` when no usable one came back. Sending the brief as written is still safe: the platform replaces product words (t-shirt, hoodie, mockup and the like) in any brief or `concepts` request before generating. A product word that is part of the picture ("an owl wearing a hat") is kept.
+- If a design's `print_ready.garment_prompt` is `true`, the prompt the model received still named the product. Look at the design before building a product from it, and regenerate describing only the artwork if it shows the garment.
 
 ### The `concepts` contract
 
