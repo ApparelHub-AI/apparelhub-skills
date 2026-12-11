@@ -69,8 +69,34 @@ your role holds. Only offer the actions those capabilities allow.
   the shop is live. `expires_in_days: null` makes one that never expires;
   omitting it uses the shop's default.
 
-## 3. What this does not cover yet
+## 3. A new blank photo from the shop (client side)
 
-Production jobs (the shop's order queue), the shop's catalog and blank photos,
-statements, and white-label branding are later phases of the program. When
-they ship, this file gains a section for each.
+The shop renders mockups on its own photos of each blank garment. When it
+approves a newer photo for a garment and color, **nothing changes in your
+account**: you get a notification, and each affected product carries
+`mockup_update_available` (`{blank_uuid, since, style_name, color_name, view,
+blank_source}`) on `GET /agents/v1/product` and `GET /agents/v1/product/<uuid>`.
+The shop learns only how many client products can update, never which.
+
+| Goal | MCP tool | Agent API |
+|---|---|---|
+| Products that can update | `refresh_product_mockups` `list` | `GET /agents/v1/product?mockup_update=available` |
+| Start new mockups | `refresh_product_mockups` `start` | `POST /agents/v1/partner/products/refresh-mockups` `{product_uuids}` (at most 50) |
+| Use the finished mockups | `refresh_product_mockups` `apply` | `POST /agents/v1/partner/products/refresh-mockups/apply` `{items: [{product_uuid, job_uuid}], resync_channels?}` |
+| Keep the current images | `refresh_product_mockups` `dismiss` | `POST /agents/v1/partner/products/<uuid>/mockup-update/dismiss` `{blank_uuid?}` |
+
+- Ask the merchant before updating: it replaces the product's mockups (photos
+  they uploaded themselves are kept).
+- `apply` answers `job_not_ready` while a job is still rendering. Wait a
+  minute and apply again.
+- **Storefront listings don't change until you sync.** `resync_channels: true`
+  only returns `listings_to_sync`; sync each store with `sync_to_channel` if the
+  merchant wants the listing updated too.
+- Keeping the current images applies to that photo only. A newer photo from
+  the shop flags the product again.
+
+## 4. What this does not cover yet
+
+Production jobs (the shop's order queue), the shop's catalog, statements, and
+white-label branding are later phases of the program. When they ship, this
+file gains a section for each.
