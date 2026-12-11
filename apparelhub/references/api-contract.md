@@ -365,6 +365,7 @@ push as `active` when the user explicitly says "make it live."
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/agents/v1/orders` | List recent orders. |
+| `POST` | `/agents/v1/orders` | Create an order. `order_type: "product"` (made and shipped; needs `recipient` with `state_code`/`country_code` and `items[].variant_uuid`) or `"manual"` (the default: bookkeeping only, never fulfilled; items `{name, quantity, price}`). Not `shipping_address`. See `references/orders-and-fulfillment.md` §1b. |
 | `GET` | `/agents/v1/orders/{uuid}` | Inspect one order. |
 | `POST` | `/agents/v1/orders/{uuid}/approve` | Approve a held order. |
 | `POST` | `/agents/v1/orders/{uuid}/submit-fulfillment` | Submit an order to its fulfillment provider (send `{}`). Also recovers a provider-failed order (`needs_attention.recovery_action` = `resubmit_to_fulfillment`) by confirming the SAME provider order again: `200` with `resubmitted: true`, or `502 provider_resubmit_refused` (do not loop). See `references/orders-and-fulfillment.md` §7. |

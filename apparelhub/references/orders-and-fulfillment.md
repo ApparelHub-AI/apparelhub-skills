@@ -15,6 +15,41 @@ Useful filters:
 - `?store_uuid=<uuid>` to scope to one store
 - `?since=<iso8601>` for orders since a date
 
+## 1b. Create an order
+
+`POST /agents/v1/orders` makes one of two very different things, chosen by `order_type`:
+
+| `order_type` | What it is | Items |
+|---|---|---|
+| `product` | The store's own product variants, sent to its fulfillment provider to be **made and shipped**. Needs `recipient`. | `{variant_uuid, quantity, custom_price?}` |
+| `manual` (the default) | A **bookkeeping-only** record of a sale the merchant handled themselves. **Never fulfilled**: nothing is made or shipped. | `{name, quantity, price}` |
+
+Never use `manual` to get something printed. The address field is `recipient` (with `state_code` and
+`country_code`), not `shipping_address`.
+
+```bash
+curl -sS -X POST "https://api.apparelhub.ai/agents/v1/orders" -H "x-api-key: $APPARELHUB_API_KEY" \
+  -H "Content-Type: application/json" -d '{
+    "store_uuid": "<store_uuid>",
+    "order_type": "product",
+    "recipient": {"name": "Jane Doe", "address1": "123 Main St", "city": "Springfield",
+                  "state_code": "IL", "zip": "62701", "country_code": "US", "email": "jane@example.com"},
+    "items": [{"variant_uuid": "<variant_uuid>", "quantity": 2}],
+    "shipping_cost": 5.00, "tax": 0
+  }'
+```
+
+- **A product order can cost the merchant money.** Some providers create a draft that waits for
+  `POST /orders/<uuid>/confirm`; others start production at once. Run `POST /orders/estimate-costs`
+  first, show the user the total, and place the order only after they agree.
+- `shipping_cost` and `tax` are what the merchant charged the customer, not the provider's cost.
+- The order can come back held (negative profit, or an address the provider doesn't ship to). Read
+  `hold_reason` / `hold_details` and tell the user (§5b).
+- **400s name the fix** (`error_code` + `field`): `invalid_order_type`, `use_recipient` (you sent
+  `shipping_address`), `use_variant_uuid` (you sent `items[].product_uuid`),
+  `product_item_on_manual_order` (set `order_type: "product"`), `recipient_missing`. Don't retry
+  the same body; change the field it names.
+
 ## 2. Order detail
 
 ```bash
