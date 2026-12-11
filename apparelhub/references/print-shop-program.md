@@ -95,8 +95,29 @@ The shop learns only how many client products can update, never which.
 - Keeping the current images applies to that photo only. A newer photo from
   the shop flags the product again.
 
-## 4. What this does not cover yet
+## 4. Terms and statements (shop side, read-only)
 
-Production jobs (the shop's order queue), the shop's catalog, statements, and
+ApparelHub sets each shop's partner terms; the shop reads them and its monthly
+statements. Both need a Director role (`partner.terms.read`,
+`partner.statements.read`).
+
+| Goal | MCP tool | Agent API |
+|---|---|---|
+| Terms in force and history | `print_shop_console` `terms` | `GET /agents/v1/partner/terms` |
+| Monthly statements | `print_shop_console` `statements` | `GET /agents/v1/partner/statements` |
+| One statement's lines | `print_shop_console` `statement` | `GET /agents/v1/partner/statements/<uuid>` (CSV: `.../csv`) |
+
+- **The share is on subscription revenue only, never on print orders.** Say
+  this whenever you explain a statement.
+- A month closes after its refund window, so the latest month isn't on the
+  list yet. Shopify-billed clients appear as an `estimate` line.
+- `carried_out_cents` is an amount below the payout minimum, carried into
+  next month; `payable_cents` is what's paid for this statement.
+- Payouts are approved by a person at ApparelHub. An agent can't approve or
+  speed up a payout.
+
+## 5. What this does not cover yet
+
+Production jobs (the shop's order queue), the shop's catalog, and
 white-label branding are later phases of the program. When they ship, this
 file gains a section for each.
