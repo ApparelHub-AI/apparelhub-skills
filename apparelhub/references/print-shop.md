@@ -55,6 +55,21 @@ The shop sets the garments, colours, sizes, print methods and costs. If the
 catalog is empty, say so and ask the merchant to check with the shop; never
 fall back to another provider's garments.
 
+### Print method
+
+Each of the shop's blanks is offered with one or more print methods (its
+`template_techniques`: DTG, DTF, screen, embroidery). When the blank offers
+more than one, set the product's `print_method` (create_product /
+update_product) to the one the design suits: photoreal art suits DTG or DTF;
+flat, few-colour art suits screen; embroidery needs a stitch-ready design.
+- A method the blank doesn't offer is refused (`print_method_not_offered`);
+  pick one it does. It is never swapped for you.
+- If the shop later stops offering the product's method, syncing answers
+  `print_method_not_offered` and new orders are held: change the method with
+  update_product, then sync or send again.
+- Leaving it unset on a multi-method blank lets the shop choose (you'll see a
+  `print_method_unset` warning).
+
 ## 4. Orders
 
 * **Submitting IS sending.** `submit_order_to_fulfillment`
