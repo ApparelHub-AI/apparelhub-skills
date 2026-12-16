@@ -12,6 +12,16 @@ for example `recommend_garment`):
 | `none` | No print shop involved: nothing in this file applies. |
 
 Call the shop by its name when you talk to the merchant, never "partner shop".
+The MCP tool `get_print_shop` reads the same thing in one call.
+
+### The shop's own address
+
+A print shop can have its own white-label address (for example
+`https://<shop>.apparelhub.ai`) where its clients sign up and sign in under
+the shop's brand. `/partner/me` returns it as `partner.host_url` while it is
+active (null otherwise). Send a client to that address when the shop has one;
+only ApparelHub support can give a shop an address or change it, so never
+invent one.
 
 ---
 
