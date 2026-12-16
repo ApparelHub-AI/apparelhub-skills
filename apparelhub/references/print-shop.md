@@ -57,5 +57,8 @@ fall back to another provider's garments.
   Read `get_order_details` guidance, fix the cause, then submit again.
 * Progress (in production, shipped with tracking, picked up) comes from the
   shop's queue onto the order: read it with `check_order_status`.
+* `get_order_details` shows `expected_ship_by` (UTC): when the shop expects to
+  ship the whole order, from its turnaround in business days. It is null when
+  the shop has not set a turnaround; do not invent a date then.
 * Where the shop ships is in the provider's `ships_to` (see
   `references/provider-selection.md` section 7).
