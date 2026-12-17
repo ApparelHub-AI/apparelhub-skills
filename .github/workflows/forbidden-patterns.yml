@@ -155,18 +155,16 @@ jobs:
             echo "::warning::FORBIDDEN_REFS secret unavailable in this context (e.g. a fork PR); skipping."
           fi
 
-      - name: No platform ticket references (files)
+      - name: No private platform references (files)
         run: |
           set -uo pipefail
-          # Platform ticket references in their usual written forms: "ai", "platform
-          # [epic]", "apparelhub-ai" or "internal ticket" followed by a hash and a number.
-          # The platform tracker is private, so these numbers mean nothing to a reader
-          # and turn into release notes. The forms are not sensitive, so the pattern is
-          # inline; this repo's own issue refs ("issue #25") stay allowed. Matches are
-          # printed so they're easy to fix.
-          PRIVATE_TICKET_RE='(^|[^A-Za-z0-9])ai ?#[0-9]+|platform (backend )?(epic |ticket |issue |PR )?#[0-9]+|apparelhub-ai ?#[0-9]+|internal (ticket|issue) #[0-9]+'
-          if grep -rInE "$PRIVATE_TICKET_RE" . --exclude-dir=.git; then
-            echo "::error::A private platform ticket reference is present (above). Describe the change instead of citing the ticket."
+          # Private platform references (ticket refs in their usual written forms,
+          # links into private repos). The pattern lives ONCE, in
+          # .github/scripts/private-ticket-refs.sh, shared with the PR-text step.
+          # It isn't sensitive, so matches are printed to make them easy to fix.
+          mapfile -t FILES < <(git ls-files)
+          if ! bash .github/scripts/private-ticket-refs.sh files "${FILES[@]}"; then
+            echo "::error::A private platform reference is present (above). Describe the change instead of citing the ticket or linking the private repo."
             exit 1
           fi
 
@@ -184,15 +182,14 @@ jobs:
           # PR text is read via env (never shell interpolation) so a malicious
           # title can't inject.
           fail=0
-          # Same platform-ticket forms as the files step above (inline: not sensitive).
-          PRIVATE_TICKET_RE='(^|[^A-Za-z0-9])ai ?#[0-9]+|platform (backend )?(epic |ticket |issue |PR )?#[0-9]+|apparelhub-ai ?#[0-9]+|internal (ticket|issue) #[0-9]+'
+          # Same rule as the files step above (one shared script).
           MSGS=$(git log --format='%s%n%b' "$BASE_SHA".."$HEAD_SHA" 2>/dev/null || true)
-          if printf '%s' "$MSGS" | grep -qE "$PRIVATE_TICKET_RE"; then
-            echo "::error::A private platform ticket reference appears in a COMMIT MESSAGE in this PR. Squash-merge with a clean message, or reword before merging."
+          if ! printf '%s' "$MSGS" | bash .github/scripts/private-ticket-refs.sh stdin; then
+            echo "::error::A private platform reference appears in a COMMIT MESSAGE in this PR. Squash-merge with a clean message, or reword before merging."
             fail=1
           fi
-          if printf '%s\n%s' "${PR_TITLE:-}" "${PR_BODY:-}" | grep -qE "$PRIVATE_TICKET_RE"; then
-            echo "::error::A private platform ticket reference appears in the PR title or body. Edit the PR text."
+          if ! printf '%s\n%s' "${PR_TITLE:-}" "${PR_BODY:-}" | bash .github/scripts/private-ticket-refs.sh stdin; then
+            echo "::error::A private platform reference appears in the PR title or body. Edit the PR text."
             fail=1
           fi
           PAT="${FORBIDDEN_REFS:-}"
