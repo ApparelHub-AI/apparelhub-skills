@@ -155,6 +155,19 @@ jobs:
             echo "::warning::FORBIDDEN_REFS secret unavailable in this context (e.g. a fork PR); skipping."
           fi
 
+      - name: No private platform references (files)
+        run: |
+          set -uo pipefail
+          # Private platform references (ticket refs in their usual written forms,
+          # links into private repos). The pattern lives ONCE, in
+          # .github/scripts/private-ticket-refs.sh, shared with the PR-text step.
+          # It isn't sensitive, so matches are printed to make them easy to fix.
+          mapfile -t FILES < <(git ls-files)
+          if ! bash .github/scripts/private-ticket-refs.sh files "${FILES[@]}"; then
+            echo "::error::A private platform reference is present (above). Describe the change instead of citing the ticket or linking the private repo."
+            exit 1
+          fi
+
       - name: Scan commit messages + PR text (private references)
         if: github.event_name == 'pull_request'
         env:
@@ -169,6 +182,16 @@ jobs:
           # PR text is read via env (never shell interpolation) so a malicious
           # title can't inject.
           fail=0
+          # Same rule as the files step above (one shared script).
+          MSGS=$(git log --format='%s%n%b' "$BASE_SHA".."$HEAD_SHA" 2>/dev/null || true)
+          if ! printf '%s' "$MSGS" | bash .github/scripts/private-ticket-refs.sh stdin; then
+            echo "::error::A private platform reference appears in a COMMIT MESSAGE in this PR. Squash-merge with a clean message, or reword before merging."
+            fail=1
+          fi
+          if ! printf '%s\n%s' "${PR_TITLE:-}" "${PR_BODY:-}" | bash .github/scripts/private-ticket-refs.sh stdin; then
+            echo "::error::A private platform reference appears in the PR title or body. Edit the PR text."
+            fail=1
+          fi
           PAT="${FORBIDDEN_REFS:-}"
           if [ -n "$PAT" ]; then
             MSGS=$(git log --format='%s%n%b' "$BASE_SHA".."$HEAD_SHA" 2>/dev/null || true)
