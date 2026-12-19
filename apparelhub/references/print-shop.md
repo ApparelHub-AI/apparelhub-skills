@@ -1,4 +1,4 @@
-# Working with a local print shop (print shop clients)
+# Working with a local print shop (its clients, and the shop itself)
 
 Read this when the account works with a **local print shop**: a shop that
 prints and ships the orders itself and invited this account to work with it.
@@ -87,3 +87,71 @@ flat, few-colour art suits screen; embroidery needs a stitch-ready design.
   the shop has not set a turnaround; do not invent a date then.
 * Where the shop ships is in the provider's `ships_to` (see
   `references/provider-selection.md` section 7).
+
+## 5. Where the shop delivers, before you list
+
+A print shop may ship to some countries or regions only, or be **pickup
+only** (buyers collect at the shop). Check before you list, and tell the
+merchant in plain words. Nothing is refused for it: the listing goes through,
+and an order from outside the shop's reach is HELD, not sent.
+
+* **On the product:** `GET /agents/v1/product/<uuid>` (MCP: `get_product`)
+  returns `fulfillment_constraints` for a product on the shop's blank:
+  `ships_to` (ISO countries, or `COUNTRY-REGION` such as `US-TX` where a
+  country is limited), `pickup_only` with `pickup_city`, `turnaround_days`,
+  `print_methods` (`offered`, `chosen`) and `notes`, ready-made sentences
+  with a `code` (`ships_to_limited`, `pickup_only`, `ships_to_not_set`,
+  `turnaround`, `print_method_unset`). Repeat a note's `message` rather than
+  inventing your own wording.
+* **At listing:** a channel sync returns `sync_details.fulfillment_warnings`
+  (MCP: `sync_to_channel` / `ship_product` return `fulfillment_warnings`) when
+  the channel sells beyond the shop's reach. Same codes as the store view's
+  `shipping_warnings`. `fulfillment_warnings_unavailable` means the check
+  couldn't run: say so, never "no problems".
+* **In setup readiness:** a store on the shop carries
+  `fulfillment.constraints` with the same notes.
+* When the shop has ended its program, none of this appears.
+
+## 6. When this account IS the print shop: working the production queue
+
+When `role` is `shop`, the shop's own agent (yours) can run its queue. Each
+**production job** is one order line to make. Its `job_kind` is `garment`
+today; read it rather than assuming.
+
+| Step | MCP tool | HTTP |
+|---|---|---|
+| See what's waiting | `list_production_jobs` (`states: ["new"]`) | `GET /agents/v1/partner/jobs?state=new` |
+| Open a job: what to print, the print files, the ship-to | `get_production_job` | `GET /agents/v1/partner/jobs/<uuid>` |
+| Move it along | `update_production_job` (`accept`, `start`, `printed`, `ready_for_pickup`, `picked_up`, `problem`, `resume`, `cancel`) | `POST /agents/v1/partner/jobs/<uuid>/transition` |
+| Ship one parcel with tracking | `ship_production_jobs` | `POST /agents/v1/partner/jobs/ship` |
+
+Rules:
+* Offer only the job's `allowed_actions`. Anything else answers
+  `invalid_transition`.
+* **Confirm writes with the user.** The buyer's order follows each change:
+  `problem` puts the buyer's order on hold with your `reason` (say what's wrong
+  in words a buyer can read), `cancel` means the job won't be made, and the
+  tracking number you ship with is sent to the buyer.
+* **Print files** are signed links that expire (about 7 days). Use them to
+  download the artwork for printing. Never post, store or share them
+  anywhere public. The ship-to is the buyer's personal data: use it only to
+  send that order.
+* **Shipping is safe to retry.** `ship_production_jobs` leaves jobs already
+  shipped with the same tracking number as they are (`already_shipped`) and
+  refuses one shipped with a different number. A pickup-only shop doesn't
+  ship: use `ready_for_pickup`, then `picked_up`.
+
+### Worked example (placeholders)
+
+    You: "Anything new to print?"
+    -> list_production_jobs {states: ["new"]}
+       2 jobs: ORD-1001 2 x Tee, Black, M (front); ORD-1002 1 x Hoodie, Navy, L (front, back)
+    You (to the user): "Two new jobs. Accept both?"   user: "Yes."
+    -> update_production_job {job_uuid: <ORD-1001 job>, action: "accept"}
+    -> update_production_job {job_uuid: <ORD-1002 job>, action: "accept"}
+    -> get_production_job {job_uuid: <ORD-1001 job>}
+       print_files.front: a signed link -> download it for the press
+    ... later: "ORD-1001 is printed and boxed, UPS 1Z999AA10123456784."
+    You: "Ship ORD-1001 with UPS tracking 1Z999AA10123456784?"   user: "Yes."
+    -> ship_production_jobs {job_uuids: [<ORD-1001 job>], carrier: "UPS",
+                             tracking_number: "1Z999AA10123456784"}
