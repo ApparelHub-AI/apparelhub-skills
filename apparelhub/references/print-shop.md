@@ -70,7 +70,26 @@ flat, few-colour art suits screen; embroidery needs a stitch-ready design.
 - Leaving it unset on a multi-method blank lets the shop choose (you'll see a
   `print_method_unset` warning).
 
+### Price
+
+A shop may set its own **suggested retail** for a style: it knows its local
+market. It shows on the garment's variants as `suggested_retail` (dollars) in
+`get_garment_details`. Use it as the product price unless the merchant says
+otherwise; when it's absent, price from the shop's cost as usual. First run
+already uses it for a client's first product.
+
+When the account IS the shop, set it per style with
+`PATCH /agents/v1/partner/catalog/styles/<style_uuid>`
+`{"suggested_retail_cents": 2899}` (whole cents; `null` goes back to the
+default), or with a **Suggested Retail** column (dollars) in the catalog CSV,
+where a blank cell keeps the current value. It's optional; readiness doesn't
+require it.
+
 ## 4. Orders
+
+* **Placing one:** `create_order` with `order_type: "product"` takes each
+  line's `variant_uuid`; read it from `get_product` (MCP 0.32.1+). Run
+  `estimate_order_costs` first and confirm the total with the merchant.
 
 * **Submitting IS sending.** `submit_order_to_fulfillment`
   (`POST /orders/<uuid>/submit-fulfillment`) puts the order in the shop's
