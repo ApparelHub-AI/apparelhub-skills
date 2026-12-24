@@ -31,10 +31,11 @@ agency handing a shop to its real owner). For the shop itself (`role` is
 the new account's email, masked, and `expires_at`. Otherwise it's null.
 `get_print_shop` shows it too.
 
-Nothing changes until that account accepts. The shop can't accept,
-withdraw or speed up a transfer, so there's nothing to do with it except tell
-the merchant. If they didn't expect it, tell them to contact ApparelHub
-support right away.
+Nothing changes until that account accepts, and it can't accept before
+`accept_after` (a 24 hour wait by default). The shop can't accept, withdraw
+or speed up a transfer. If the merchant didn't expect it, tell them to use the
+"This wasn't us" button in the transfer email: it stops the transfer straight
+away and needs no sign-in. Otherwise they can contact ApparelHub support.
 
 Once a transfer completes, the shop runs from the new account, with its
 clients, garments, open jobs and address. The previous account loses access,
