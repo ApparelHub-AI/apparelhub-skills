@@ -174,3 +174,27 @@ Rules:
     You: "Ship ORD-1001 with UPS tracking 1Z999AA10123456784?"   user: "Yes."
     -> ship_production_jobs {job_uuids: [<ORD-1001 job>], carrier: "UPS",
                              tracking_number: "1Z999AA10123456784"}
+
+### DTF shops: batch the day's jobs onto gang sheets
+
+A shop that presses with DTF can lay its **accepted DTF jobs** onto gang sheets,
+so they print on one run of film. Only jobs whose print method is `dtf` are
+ever included.
+
+| Step | MCP tool | HTTP |
+|---|---|---|
+| See the plan first (changes nothing) | `batch_dtf_jobs` (`action: "preview"`) | `POST /agents/v1/partner/dtf-batches` `{"dry_run": true}` |
+| Make the sheets; the jobs move to in production | `batch_dtf_jobs` (`action: "batch"`) | `POST /agents/v1/partner/dtf-batches` |
+| Export the print file | `batch_dtf_jobs` (`action: "export"`) | `POST .../dtf-batches/<batch>/export` |
+| Undo, until it's printed | `batch_dtf_jobs` (`action: "unbatch"`) | `POST .../dtf-batches/<batch>/unbatch` |
+| The sheet is printed | `batch_dtf_jobs` (`action: "mark_printed"`) | `POST .../dtf-batches/<batch>/printed` |
+
+* Each transfer on a sheet is numbered top to bottom. The `index` says which
+  job, order and placement number 3 is, and the preview shows the same
+  numbers, so the shop can match each pressed transfer to its job.
+* The film width, maximum sheet length and gap come from the shop's settings
+  (ApparelHub sets them). A shop that doesn't say uses 22 in film.
+* **Confirm with the user** before `batch`, `unbatch` and `mark_printed`: they
+  change job status the shop's clients see.
+* The print file and preview are signed links that expire. Hand them to the
+  user for the printer; never store or share them.
