@@ -155,3 +155,40 @@ only inside its own workspace.
 - Don't describe the builder as the only or first of its kind. Film suppliers
   have builders too; this one works from the merchant's own designs and can be
   run by their agent.
+
+## 8. Ordering film from the print shop
+
+When the account works with a print shop that sells DTF film (see
+`print-shop.md`), the merchant can have the shop print the sheet instead of
+uploading the file elsewhere.
+
+| Step | Agent API | MCP tool |
+|---|---|---|
+| What the shop sells | `GET /agents/v1/orders/film/offerings` | `get_film_offerings` |
+| Price it (writes nothing) | `POST /agents/v1/orders/film/quote` | `quote_film_order` |
+| Place it | `POST /agents/v1/orders/film` | `order_gang_sheet` |
+| Orders | `GET /agents/v1/orders/film`, `GET .../<order_uuid>` | `list_film_orders`, `get_film_order` |
+
+- **Items:** an exported gang sheet `{gang_sheet_uuid, quantity}` (export it
+  first; the order prints that exact file), or a single design as one transfer
+  `{design_uuid, width_in | height_in, quantity}`.
+- **Delivery:** `{method: "ship", address: {...}}`, `{method: "pickup"}` (when
+  the shop offers it) or `{use_saved: true}`.
+- **Quote first, always.** Show the merchant the total, the turnaround and every
+  finding. `billed_minimum` (info) means a short sheet is billed at the shop's
+  smallest size. Errors name the item or field to fix.
+- ⛔ **Placing an order spends the merchant's money**: the shop prints it and
+  invoices them. Place it only after the merchant has seen the quote and said
+  yes (`merchant_confirmed: true` in the MCP tool). Never set
+  `confirm_warnings` for them.
+- Send a new `client_reference` per order and the same one on a retry, so a
+  retry replays (`replayed: true`) instead of placing a second order.
+- Payment is between the merchant and the shop (`payment.method:
+  partner_invoice`). ApparelHub takes no cut of film.
+- `GET .../<order_uuid>` shows the shop's jobs with tracking, or pickup state.
+
+**Print shop side.** A shop's agent keeps the film it sells with
+`list_film_prices`, `set_film_price` and `delete_film_price`
+(`/agents/v1/partner/film-prices`). Clients are invoiced at these prices, so
+confirm every number with the shop owner. Film jobs arrive in the production
+queue with `job_kind: "film"` and one `sheet` print file (see `print-shop.md`).
