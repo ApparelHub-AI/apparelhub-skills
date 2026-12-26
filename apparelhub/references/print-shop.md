@@ -23,6 +23,25 @@ active (null otherwise). Send a client to that address when the shop has one;
 only ApparelHub support can give a shop an address or change it, so never
 invent one.
 
+### When the shop is being transferred
+
+ApparelHub can transfer a print shop to another account (for example, an
+agency handing a shop to its real owner). For the shop itself (`role` is
+`shop`), `/partner/me` returns `pending_transfer` while one is waiting:
+the new account's email, masked, and `expires_at`. Otherwise it's null.
+`get_print_shop` shows it too.
+
+Nothing changes until that account accepts, and it can't accept before
+`accept_after` (a 24 hour wait by default). The shop can't accept, withdraw
+or speed up a transfer. If the merchant didn't expect it, tell them to use the
+"This wasn't us" button in the transfer email: it stops the transfer straight
+away and needs no sign-in. Otherwise they can contact ApparelHub support.
+
+Once a transfer completes, the shop runs from the new account, with its
+clients, garments, open jobs and address. The previous account loses access,
+the shop's webhook is switched off and its production and support emails are
+cleared, so the new owner has to set them again.
+
 ---
 
 ## 1. Which providers a client can use
